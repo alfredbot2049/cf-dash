@@ -810,9 +810,22 @@ async function sbBoot(){
   // and reveal the login wall only once we know there is no session to restore.
   document.body.classList.add('gated','checking');
   try{sb=window.supabase.createClient(CF_SB.url,CF_SB.anon,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-    const {data,error}=await sb.auth.getSession();if(error)throw error;
-    if(data&&data.session){await startSession(data.session.user);}
-    else{setGate(true);}
+    // Time-box the check. A stalled token refresh on a bad network can leave
+    // getSession() pending forever, which would strand the splash with no way
+    // to sign in, and boot() awaits this function. After the limit, show the
+    // sign-in box and carry on; if the check finishes later with a saved
+    // session and nobody has signed in meanwhile, restore it then.
+    const check=sb.auth.getSession();
+    const late=Symbol('late');
+    const res=await Promise.race([check,new Promise(r=>setTimeout(()=>r(late),window.CF_SESSION_TIMEOUT_MS||6000))]);
+    if(res===late){
+      setGate(true);
+      check.then(({data})=>{if(data&&data.session&&!cfUser)startSession(data.session.user);}).catch(()=>{});
+    }else{
+      const {data,error}=res;if(error)throw error;
+      if(data&&data.session){await startSession(data.session.user);}
+      else{setGate(true);}
+    }
     sb.auth.onAuthStateChange((event,session)=>{
       if(event==='SIGNED_IN'&&session&&(!cfUser||cfUser.id!==session.user.id))setTimeout(()=>startSession(session.user),0);
       if(event==='SIGNED_OUT'&&cfUser){closeSettings();cfUser=null;renderAcct();setGate(true);}
@@ -1643,7 +1656,7 @@ async function boot(){
 </script>
 <script src="cooking.js?v=20261011e"></script>
 <script src="personal-tabs.js?v=20261011b"></script>
-<script src="cooking-experience.js?v=20261130a"></script>
+<script src="cooking-experience.js?v=20261130b"></script>
 <script>boot();</script>
 </body>
 </html>

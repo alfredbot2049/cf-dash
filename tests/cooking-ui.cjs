@@ -58,6 +58,8 @@ const root=path.resolve(__dirname,'..');
  const roll=await page.evaluate(()=>{const Real=Date,at=iso=>{window.Date=class extends Real{constructor(...a){super(...(a.length?a:[iso]));}static now(){return new Real(iso).getTime();}};try{return {days:ckDays(),m:ckAutoMenu()};}finally{window.Date=Real;}};DB.set('cookingPlan',[]);DB.set('cookingSuggestNudge',{});const a=at('2026-12-01T10:00:00'),b=at('2026-12-02T10:00:00');const shared=a.days.filter(d=>b.days.includes(d));DB.set('cookingPlan',ckMainPool().map((r,i)=>({id:'h'+i,recipeId:r.id,date:'2020-01-0'+(1+i%9),done:true})));return {shared:shared.length,same:shared.filter(d=>a.m[d]===b.m[d]).length,afterHistory:Object.keys(ckAutoMenu()).length};});
  assert.equal(roll.same,roll.shared,'a date keeps the same suggestion when the rolling week moves by a day');
  assert.equal(roll.afterHistory,7,'meals cooked before this window do not block suggestions');
+ const pruned=await page.evaluate(()=>{const days=ckDays();DB.set('cookingSuggestNudge',{'2020-01-01':3,'2026-01-15':1,[days[2]]:2});ckNudgeSuggest(days[2]);return DB.get('cookingSuggestNudge',{});});
+ assert.deepEqual(Object.keys(pruned),[await page.evaluate(()=>ckDays()[2])],'nudges for past days are pruned');assert.equal(Object.values(pruned)[0],3,'the current day nudge still counts up');
 
  assert.deepEqual(errors,[]);console.log('PASS: rolling calendar, recipe routes/reload, source video, steps without video reload, timer, pantry persistence, actual hold-drag swap, unified input, hub tasks, account tabs, mobile overflow, dish-matched photos and auto weekly suggestions');
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
