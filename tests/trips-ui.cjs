@@ -39,10 +39,20 @@ const fixture={v:1,trips:[{id:'t1',name:'Test trip',tag:'Fixture',start:'2099-01
    }
   }
   await page.getByRole('tab',{name:'Bookings',exact:true}).click();
-  const open=await page.locator('.tr-row.tobook').count();assert.ok(open>=1);
-  await page.locator('.tr-row.tobook').first().getByRole('button',{name:'Mark booked'}).click();
-  assert.equal(await page.locator('.tr-row.tobook').count(),open-1,'mark booked moves the row');
-  assert.equal(await page.evaluate(()=>DB.get('trips-hub').trips[0].bookings.filter(b=>b.from).length),1,'change stored for sync');
+  const open=await page.locator('.tr-row.tobook').count();
+  if(!seedFile||data.trips[0].bookings.some(b=>b.g==='tobook'))assert.ok(open>=1);
+  if(open>=1){
+   await page.locator('.tr-row.tobook').first().getByRole('button',{name:'Mark booked'}).click();
+   assert.equal(await page.locator('.tr-row.tobook').count(),open-1,'mark booked moves the row');
+   assert.equal(await page.evaluate(()=>DB.get('trips-hub').trips[0].bookings.filter(b=>b.from).length),1,'change stored for sync');
+  }else{
+   // Everything is booked in the real seed: exercise the toggle through Undo on a booked row.
+   const booked=await page.locator('.tr-row').filter({has:page.getByRole('button',{name:/Undo/})}).count();
+   assert.ok(booked>=1,'a booked row can be undone');
+   await page.getByRole('button',{name:/Undo/}).first().click();
+   assert.equal(await page.locator('.tr-row.tobook').count(),1,'undo moves a booked row back to to-book');
+   assert.equal(await page.evaluate(()=>DB.get('trips-hub').trips[0].bookings.filter(b=>b.g==='tobook').length),1,'change stored for sync');
+  }
   await page.getByRole('tab',{name:'Routes',exact:true}).click();
   assert.ok(await page.locator('.tr-steps li').count()>=3,'route steps');
   const text=await page.locator('#trips-body').innerText();
