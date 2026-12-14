@@ -217,7 +217,6 @@
   .place.done .ps{color:#8fb4f7}
   .progress{height:10px;background:var(--paper2);border-radius:20px;overflow:hidden;margin-top:8px}
   .progress>i{display:block;height:100%;background:linear-gradient(90deg,var(--green),var(--gold));border-radius:20px;transition:width .5s cubic-bezier(.2,.7,.3,1)}
-  #map{height:min(64vh,540px);border-radius:14px;margin-top:12px;background:#0d0f16;z-index:1}
   .leaflet-container{font-family:'Inter',sans-serif;background:#0d0f16}
   .leaflet-tooltip{background:var(--bg);border:none;color:#f3ece0;font-weight:600;font-size:12px;box-shadow:var(--sh2)}
   .leaflet-tooltip-left:before,.leaflet-tooltip-right:before{display:none}
@@ -990,7 +989,7 @@ function hmLegacyRender(){
 const TILES=[
  {id:'movies',ico:'🎬',name:'Movies & Shows',desc:'Watchlist, ranked',color:'var(--terra)',cnt:()=>{const l=DB.get('movies',[]).filter(x=>!x.passed).length;return l?l+' to watch':'add your first'}},
  {id:'week',ico:'📅',name:"What's On",desc:'Live KL events',color:'var(--gold)',cnt:()=>{const today=new Date().toISOString().slice(0,10);const r=((window.CF_EVENTS&&CF_EVENTS.events)||[]).filter(e=>e.date>=today).length;const m=DB.get('events',[]).filter(e=>e.date>=today).length;const t=r+m;return t?t+' coming up':'loading…'}},
- {id:'trips',ico:'🗺️',name:'Trips',desc:'Plans, bookings, routes',color:'var(--blue)',cnt:()=>{const t=(DB.get('trips-hub',{trips:[]}).trips||[])[0];if(!t)return 'Next trip';const s=trStatus(t);return typeof s.n==='number'?s.n+' '+s.u:s.n+' '+s.u}},
+ {id:'trips',ico:'🗺️',name:'Trips',desc:'Plans, bookings, routes',color:'var(--blue)',cnt:()=>{const t=(DB.get('trips-hub',{trips:[]}).trips||[])[0];if(!t)return 'Next trip';const s=trStatus(t);return s.n+' '+s.u}},
  {id:'homes',ico:'🏠',name:'Condo Hunting',desc:'Our next home',color:'var(--blue)',cnt:()=>{const n=DB.get('condoCache',{data:[]}).data.length;return n?n+' listings':'Our comparison'}},
  {id:'cooking',ico:'🍳',name:'Cooking',desc:'Step-by-step',color:'var(--green)',cnt:()=>recipes().length+' recipes'},
  {id:'check',ico:'✅',name:'Checklist',desc:'Shared to-dos',color:'var(--terra)',cnt:()=>{const o=allChecks();const items=[].concat(...Object.values(o));const open=items.filter(i=>!i.done).length;return open?open+' open':(items.length?'all done ✓':'nothing yet')}},

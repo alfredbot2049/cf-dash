@@ -49,6 +49,46 @@ const fixture={v:1,trips:[{id:'t1',name:'Test trip',tag:'Fixture',start:'2099-01
   if(!seedFile)assert.match(text,/Route one/);
   else{for(const w of ['Austin','Nam Cheong','Sunny Bay','Disneyland Resort'])assert.ok(text.includes(w),'Disney route has '+w);}
   await page.evaluate(()=>go('home'));assert.match(await page.locator('#tiles').innerText().catch(()=>''),/Trips/);
+  // Hardening: stored values must never execute (ids, from, class), data-* + delegated listener only.
+  const evil="x');window.PWN++;('",evil2="tobook');window.PWN+=10;('";
+  await page.evaluate(([e,e2])=>{window.PWN=0;DB.set('trips-hub',{v:1,trips:[
+   {id:e,name:'Evil one',start:'2099-01-10T08:00:00+08:00',end:'2099-01-12T20:00:00+08:00',days:[],routes:[],bookings:[
+    {g:'tobook',id:e,h:'Evil booking',n:''},{g:'booked',id:'ok2',from:e2,h:'Evil from',n:''},{g:'tobook" onmouseover="window.PWN+=100',id:'cls',h:'Evil class',n:''}]},
+   {id:'t2',name:'Second',start:'2099-02-10T08:00:00+08:00',end:'2099-02-12T20:00:00+08:00',days:[],bookings:[],routes:[]}]});go('trips');},[evil,evil2]);
+  await page.getByRole('tab',{name:'Bookings',exact:true}).click();
+  assert.equal(await page.locator('[onclick*="trSetG"],[onclick*="trPick"],[onclick*="trGo"]').count(),0,'no inline handlers carry stored values');
+  assert.equal(await page.locator('.tr-row[class*="onmouseover"]').count(),0,'booking class is whitelisted');
+  await page.locator('.tr-row',{hasText:'Evil booking'}).getByRole('button',{name:'Mark booked'}).click();
+  await page.locator('.tr-row',{hasText:'Evil from'}).getByRole('button',{name:/Undo/}).click();
+  await page.getByRole('button',{name:'Second',exact:true}).click();
+  await page.getByRole('button',{name:'Evil one',exact:true}).click();
+  await page.locator('.tr-row',{hasText:'Evil class'}).hover();
+  assert.equal(await page.evaluate(()=>window.PWN),0,'XSS payloads in id/from/class did not execute');
+  assert.equal(await page.evaluate(()=>DB.get('trips-hub').trips[0].bookings[0].g),'booked','injected id still toggles through data attributes');
+  // Year crossing: a trip over New Year computes today from full ISO dates.
+  await page.evaluate(()=>{DB.set('trips-hub',{v:1,trips:[{id:'ny',name:'New Year',start:'2026-12-30T08:00:00+08:00',end:'2027-01-03T20:00:00+08:00',bookings:[],routes:[],
+   days:[{d:'30',date:'2026-12-30',dow:'Wed',title:'Dec day',slots:[]},{d:'31',date:'2026-12-31',dow:'Thu',title:'Eve day',slots:[]},{d:'1',date:'2027-01-01',dow:'Fri',title:'January day',slots:[]},{d:'2',date:'2027-01-02',dow:'Sat',title:'Second Jan day',slots:[]}]}]});
+   window.trToday=()=>'2027-01-01';go('trips');});
+  await page.getByRole('tab',{name:'Overview',exact:true}).click();
+  assert.match(await page.locator('.tr-body').innerText(),/today[\s\S]*January day/i,'overview shows 1 Jan as today');
+  assert.equal(await page.locator('.tr-day.today').count(),1);
+  await page.getByRole('tab',{name:'Agenda',exact:true}).click();
+  assert.ok((await page.locator('.tr-day.today').innerText()).includes('January day'),'agenda highlights 1 Jan');
+  assert.equal(await page.locator('.tr-day[open]').count(),1,'only today auto-opens');
+  await page.evaluate(()=>{window.trToday=()=>'2027-01-02';trRender();});
+  assert.ok((await page.locator('.tr-day.today').innerText()).includes('Second Jan day'));
+  // Old data without d.date still works (December fallback).
+  await page.evaluate(()=>{DB.set('trips-hub',{v:1,trips:[{id:'old',name:'Old',start:'2026-12-23T08:00:00+08:00',end:'2026-12-27T08:00:00+08:00',days:[{d:'24',dow:'Thu',title:'Old day',slots:[]}]}]});window.trToday=()=>'2026-12-24';go('trips');});
+  assert.ok((await page.locator('.tr-day.today').innerText()).includes('Old day'),'fallback for days without a date');
+  // Partial data: empty and missing arrays render on every tab without errors.
+  await page.evaluate(()=>{delete window.trToday;DB.set('trips-hub',{v:1,trips:[{id:'e1',name:'Empty',start:'2099-03-01T08:00:00+08:00',end:'2099-03-02T08:00:00+08:00',days:[]},{id:'e2',name:'Bare'},null]});go('trips');});
+  for(const label of ['Overview','Agenda','Bookings','Routes']){
+   await page.getByRole('tab',{name:label,exact:true}).click();
+   assert.match(await page.locator('#trips-body .vhead h2').textContent(),/Empty/,'empty trip renders on '+label);
+  }
+  await page.evaluate(()=>{DB.set('trips-hub',{v:1,trips:[{id:'e3',name:'Bare',days:[{d:'1',title:'No slots'}],routes:[{id:'r',h:'No steps'}]}]});go('trips');});
+  for(const label of ['Overview','Agenda','Bookings','Routes'])await page.getByRole('tab',{name:label,exact:true}).click();
+  assert.match(await page.locator('#trips-body').innerText(),/No steps/);
   assert.deepEqual(errors,[]);console.log('PASS: trips tab empty state, tabs, booking toggle, routes, no overflow at 1440 and 390, no console errors');
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exit(1);});
