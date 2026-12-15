@@ -23,3 +23,4 @@
 .tr-tools{display:flex;justify-content:flex-end;margin:0 0 12px}
 .tr-imp-box{margin:0 0 14px;border-color:var(--gold)}.tr-imp-box b{color:var(--ink)}.tr-imp-box ul{margin:8px 0;padding-left:20px}.tr-imp-box li{overflow-wrap:anywhere}.tr-imp-box .row{margin-top:10px}
 .tr-imp-err{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:0 0 14px;border-color:var(--red,#c0504d);color:var(--ink)}.tr-imp-err span{min-width:0;overflow-wrap:anywhere}
+.tr-map{display:inline-block;margin-top:4px;font-size:12px;font-weight:600;color:var(--gold);text-decoration:underline}

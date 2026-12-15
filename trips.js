@@ -1,6 +1,6 @@
 /* Trips tab. Trip content (itinerary, bookings, routes) is NOT in this repo: it lives in the
    shared cf_state row under the key cf-trips-hub and syncs like every other tab, signed-in only.
-   Shape: {v:1,trips:[{id,name,tag,start,end,facts:[[k,v]],days:[{d,date:'YYYY-MM-DD',dow,title,sub,slots:[{t,h,n,s}]}],
+   Shape: {v:1,trips:[{id,name,tag,start,end,facts:[[k,v]],days:[{d,date:'YYYY-MM-DD',dow,title,sub,slots:[{t,h,n,s,url}]}],
    bookings:[{g:'booked'|'tobook'|'todo',id,ic,h,n,url,cta,due,from}],routes:[{id,ic,h,when,time,steps,notes,open}]}]}
    Signed-in users can load this shape from a .json file (Import trip); it is validated against a whitelist first. */
 const TRIPS_KEY='trips-hub';
@@ -45,7 +45,7 @@ function trDay(t,d,open){
   if(!d)return '';
   const isToday=trDayKey(t,d)===trToday();
   return `<details class="tr-day card ${isToday?'today':''}" ${open?'open':''}><summary><span class="tr-date"><span>${esc(d.dow)}</span><b>${esc(d.d)}</b></span><span class="tr-dt"><b>${esc(d.title)}</b><small>${esc(d.sub||'')}</small></span></summary>
-   <ol class="tr-slots">${trArr(d.slots).filter(Boolean).map(s=>`<li class="${esc(s.s||'')}"><span class="tr-time tabular">${esc(s.t||'')}</span><span class="tr-what"><b>${esc(s.h)}</b>${s.n?`<small>${esc(s.n)}</small>`:''}</span>${s.s==='ok'?'<span class="pill free">Booked</span>':s.s==='wait'?'<span class="pill paid">To sort</span>':s.s==='opt'?'<span class="pill">Optional</span>':''}</li>`).join('')}</ol></details>`;
+   <ol class="tr-slots">${trArr(d.slots).filter(Boolean).map(s=>`<li class="${esc(s.s||'')}"><span class="tr-time tabular">${esc(s.t||'')}</span><span class="tr-what"><b>${esc(s.h)}</b>${s.n?`<small>${esc(s.n)}</small>`:''}${trSafeUrl(s.url)?`<a class="tr-map" href="${esc(trSafeUrl(s.url))}" target="_blank" rel="noopener">Map</a>`:''}</span>${s.s==='ok'?'<span class="pill free">Booked</span>':s.s==='wait'?'<span class="pill paid">To sort</span>':s.s==='opt'?'<span class="pill">Optional</span>':''}</li>`).join('')}</ol></details>`;
 }
 function trAgenda(t){const days=trArr(t.days).filter(Boolean);if(!days.length)return '<div class="empty"><span class="big">📅</span>No days added yet.</div>';return `<div class="vhint">Tap a day to open it.</div>`+days.map((d,i)=>trDay(t,d,i===0&&!days.some(x=>trDayKey(t,x)===trToday())||trDayKey(t,d)===trToday())).join('');}
 function trBookings(t){
@@ -69,7 +69,7 @@ function trIdOf(o,seen,w){const v=o.id;if(typeof v!=='string'||!TR_ID.test(v))tr
 function trEnum(o,k,list,req,w){const v=o[k];if(v==null||v===''){if(req)trBad(w+' needs '+k+'.');return undefined;}if(!list.includes(v))trBad(w+' has a bad '+k+'.');return v;}
 function trUrl(o,w){const v=trStr(o,'url',500,false,w);if(v===undefined)return undefined;if(!/^https:\/\/[^\s<>"']+$/.test(v))trBad(w+' url must start with https://.');return v;}
 function trPut(r,k,v){if(v!==undefined)r[k]=v;}
-function trCleanSlot(s){trObj(s,'A slot');const r={t:trStr(s,'t',20,false,'A slot')||'',h:trStr(s,'h',120,true,'A slot')};trPut(r,'n',trStr(s,'n',500,false,'A slot'));trPut(r,'s',trEnum(s,'s',TR_S,false,'A slot'));return r;}
+function trCleanSlot(s){trObj(s,'A slot');const r={t:trStr(s,'t',20,false,'A slot')||'',h:trStr(s,'h',120,true,'A slot')};trPut(r,'n',trStr(s,'n',500,false,'A slot'));trPut(r,'s',trEnum(s,'s',TR_S,false,'A slot'));trPut(r,'url',trUrl(s,'A slot'));return r;}
 function trCleanDay(d){trObj(d,'A day');const w='A day',r={d:trStr(d,'d',6,true,w),title:trStr(d,'title',120,true,w)};
   trPut(r,'date',trIso(d,'date',w,true));trPut(r,'dow',trStr(d,'dow',12,false,w));trPut(r,'sub',trStr(d,'sub',200,false,w));r.slots=trAr(d.slots,TR_MAX.slots,'slots in a day').map(trCleanSlot);return r;}
 function trCleanBooking(b,seen){trObj(b,'A booking');const w='A booking',r={g:trEnum(b,'g',TR_G,true,w),id:trIdOf(b,seen,w),h:trStr(b,'h',120,true,w)};

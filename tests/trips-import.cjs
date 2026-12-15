@@ -158,7 +158,22 @@ const many=(n,f)=>Array.from({length:n},(_,i)=>f(i));
   assert.equal(await page.evaluate(()=>({}).polluted),undefined,'Object.prototype not polluted');
   assert.ok(!(await get('cf-trips-hub')).includes('polluted'));
 
-  // 7. Signed out again: button gone.
+  // 7. Slot url: https only, rendered as a Map link; absent url renders no link.
+  await reject('slot http url',file(wrap(mk({days:[{d:'1',title:'D',slots:[{h:'S',url:'http://example.com/m'}]}]}))));
+  await reject('slot javascript url',file(wrap(mk({days:[{d:'1',title:'D',slots:[{h:'S',url:'javascript:alert(1)'}]}]}))));
+  await upload(file(wrap(mk({days:[{d:'10',title:'D',slots:[{t:'1',h:'With map',url:'https://example.com/m?q=1&r=2'},{t:'2',h:'No map'}]}]}))));
+  await page.locator('.tr-imp-box').waitFor();await page.getByRole('button',{name:'Confirm'}).click();
+  await page.getByRole('tab',{name:'Agenda',exact:true}).click();await page.locator('.tr-day').evaluateAll(n=>n.forEach(x=>x.open=true));
+  const mapA=page.getByRole('link',{name:'Map',exact:true});
+  assert.equal(await mapA.count(),1,'one Map link, only on the slot with a url');
+  assert.equal(await mapA.getAttribute('href'),'https://example.com/m?q=1&r=2');assert.equal(await mapA.getAttribute('target'),'_blank');assert.equal(await mapA.getAttribute('rel'),'noopener');
+  assert.equal(await page.locator('.tr-slots li',{hasText:'With map'}).locator('.tr-map').count(),1);assert.equal(await page.locator('.tr-slots li',{hasText:'No map'}).locator('.tr-map').count(),0);
+  // Old data holding an unsafe slot url still never renders a link.
+  await page.evaluate(()=>{DB.set('trips-hub',{v:1,trips:[{id:'o',name:'Old',days:[{d:'1',title:'D',slots:[{h:'S',url:'javascript:alert(1)'}]}]}]});go('trips');});
+  await page.getByRole('tab',{name:'Agenda',exact:true}).click();await page.locator('.tr-day').evaluateAll(n=>n.forEach(x=>x.open=true));
+  assert.equal(await page.locator('.tr-map').count(),0,'unsafe stored url renders no link');
+  for(const w of [390,1440]){await page.setViewportSize({width:w,height:w===390?844:1000});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'map overflow '+w);}
+  // 8. Signed out again: button gone.
   await signOut();assert.equal(await btn().count(),0,'signed out again: no button');
   assert.deepEqual(errors,[]);assert.deepEqual(blockedUrls,[],'no external request attempted');
   console.log('PASS: trips import');
